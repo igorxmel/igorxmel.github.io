@@ -53,15 +53,16 @@
     rv.forEach((n) => io.observe(n));
   } else rv.forEach((n) => n.classList.add('in'));
 
-  /* видео проектов играет без звука, пока его видно; при просьбе меньше движения ждёт нажатия */
-  const clips = document.querySelectorAll('video[data-autoplay]');
-  if (clips.length && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const watch = new IntersectionObserver((es) => es.forEach((e) => {
-      if (e.isIntersecting) e.target.play().catch(() => {});
-      else e.target.pause();
-    }), { threshold: 0.35 });
-    clips.forEach((v) => watch.observe(v));
+  /* Запускает зритель. Вне экрана и на скрытой вкладке декодирование не нужно. */
+  const clips = document.querySelectorAll('.proj-video');
+  const pauseInline = (clip) => { if (document.pictureInPictureElement !== clip) clip.pause(); };
+  if (clips.length && 'IntersectionObserver' in window) {
+    const watch = new IntersectionObserver((entries) => {
+      entries.forEach(({ target, isIntersecting }) => { if (!isIntersecting) pauseInline(target); });
+    });
+    clips.forEach((clip) => watch.observe(clip));
   }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) clips.forEach(pauseInline); });
 
   /* шапка уплотняется при прокрутке */
   const nav = document.querySelector('.nav');

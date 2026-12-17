@@ -2,10 +2,9 @@
  * paper: oklch(0.145 0.01 72) · accent: oklch(0.8 0.11 72) · display: Libre Bodoni · body: Onest · hero: the name set colossal in Bodoni over amber lava under film grain · nav: blurred bar, wordmark, four links, language · footer: name and city on a hairline · imagery: the ZapretXmel app screenshot · signature: the Bodoni name over grained amber lava, with frosted project panels below
  * axes: dark/high-contrast-serif/warm · posture: restrained · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: S, TierXmel has no screenshot so its two real scales are set large instead */
-/* Hallmark · waive 81 · five radial gradient spans in .lava behind every section, moving by transform only · the user asked for a lava lamp gradient as the page background, it is the ground of the page and not a picture slot */
-@import url("./scale.css?v=1794934655238");
-@import url("./base.css?v=1794934655238");
-@import url("./common.css?v=1794934655238");
+@import url("./scale.css?v=1797441124982");
+@import url("./base.css?v=1797441124982");
+@import url("./common.css?v=1797441124982");
 
 :root {
   --color-paper: oklch(0.145 0.01 72); --color-paper-2: oklch(0.19 0.012 72); --color-paper-3: oklch(0.24 0.014 72);
@@ -20,12 +19,11 @@
   --text-hero: clamp(3.25rem, 7.5vw, 8rem); --hero-leading: 0.92; --tracking-hero: -0.035em;
   --text-proj: clamp(2.5rem, 4vw + 1rem, 4.5rem); --text-scale: clamp(4rem, 9vw, 8rem); --text-contact: clamp(2.5rem, 5.5vw, 5.5rem); --text-side-h: 4rem;
   --radius-btn: 2px; --radius-panel: 6px; --radius-media: 4px;
-  --proj-pad: var(--space-2xl); --proj-gap: var(--space-lg); --proj-bg: color-mix(in oklab, var(--color-paper-2) 45%, transparent); --proj-border: 1px solid color-mix(in oklab, var(--color-ink) 10%, transparent);
-  --stack-pad: var(--space-lg); --stack-bg: color-mix(in oklab, var(--color-paper-2) 45%, transparent);
+  --proj-pad: var(--space-2xl); --proj-gap: var(--space-lg); --proj-bg: color-mix(in oklab, var(--color-paper-2) 70%, transparent); --proj-border: 1px solid color-mix(in oklab, var(--color-ink) 10%, transparent);
+  --stack-pad: var(--space-lg); --stack-bg: color-mix(in oklab, var(--color-paper-2) 70%, transparent);
 }
 
 .hero-h { text-wrap: balance; }
-.proj, .job, .stack > div { -webkit-backdrop-filter: blur(20px) saturate(1.15); backdrop-filter: blur(20px) saturate(1.15); }
 .stack > div { border: 1px solid color-mix(in oklab, var(--color-ink) 10%, transparent); }
 @media (max-width: 40rem) { :root { --proj-pad: var(--space-lg); } }
 

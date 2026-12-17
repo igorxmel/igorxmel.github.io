@@ -32,13 +32,18 @@
     addEventListener('resize', fitWord);
   }
   if (words.length > 1 && !calm) {
-    setInterval(() => {
+    /* Один проход по словам. Вне первого экрана заголовок стоит. */
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      const { top, bottom } = rot.getBoundingClientRect();
+      if (bottom <= 0 || top >= innerHeight) return;
       const prev = words[wordIndex];
       wordIndex = (wordIndex + 1) % words.length;
       prev.classList.replace('on', 'out');
       words[wordIndex].classList.add('on');
       fitWord();
       setTimeout(() => prev.classList.remove('out'), 450);
+      if (wordIndex === 0) clearInterval(timer);
     }, 2600);
   }
 

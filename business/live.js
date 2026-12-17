@@ -2,12 +2,15 @@
   const root = document.getElementById('live');
   if (!root) return;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const small = matchMedia('(max-width: 60rem)').matches;
+  const small = matchMedia('(max-width: 60rem)');
   if (calm) return;
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  /* на скрытой вкладке сцены стоят и не тратят ресурсы */
-  const sleep = async (ms) => { await wait(ms); while (document.hidden) await wait(400); };
+  /* Скрытая вкладка ждёт события вместо опроса по таймеру. */
+  const sleep = async (ms) => {
+    await wait(ms);
+    while (document.hidden) await new Promise((resolve) => document.addEventListener('visibilitychange', resolve, { once: true }));
+  };
   const make = (cls, html = '', tag = 'div') => { const n = document.createElement(tag); n.className = cls; n.innerHTML = html; return n; };
   const win = (cls, title, dot) => { const w = make(`w ${cls}`); w.append(make('w-h', `<i style="background:${dot}"></i><span>${title}</span>`)); return w; };
 
@@ -243,16 +246,11 @@
     root.append(l);
     return l;
   };
-  /* каждая сцена живёт в своём ритме */
-  const loop = async (scene, pause, shift) => {
-    await sleep(shift);
-    const seen = () => { const r = scene.el.getBoundingClientRect(); return r.bottom > -60 && r.top < innerHeight + 60; };
-    for (;;) {
-      while (!seen()) await wait(500);
-      scene.reset();
-      await scene.play();
-      await sleep(pause);
-    }
+  /* Сценка проигрывается при первом появлении, затем остаётся на последнем кадре. */
+  const playOnce = async (scene, delay) => {
+    await sleep(delay);
+    scene.reset();
+    await scene.play();
   };
 
   /* четыре скопления по краям, центр свободен. Окна идут строго вертикально, у каждого своя скорость и свой небольшой сдвиг вбок */
@@ -268,11 +266,25 @@
   const cards = [];
   const build = () => {
     const l = layer('cards');
+    const scenes = new Map();
+    const watch = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => {
+      entries.forEach(({ target, isIntersecting }) => {
+        if (!isIntersecting) return;
+        watch.unobserve(target);
+        const { scene, delay } = scenes.get(target);
+        scenes.delete(target);
+        playOnce(scene, delay);
+      });
+    }) : null;
     TYPES.forEach((type, i) => {
       const scene = factory[type]();
       l.append(scene.el);
       cards.push({ scene, v: 0 });
-      loop(scene, 1300, 200 + i * 240);
+      const delay = 200 + (i % 5) * 140;
+      if (watch) {
+        scenes.set(scene.el, { scene, delay });
+        watch.observe(scene.el);
+      } else playOnce(scene, delay);
     });
   };
   /* при каждой раскладке один и тот же случайный рисунок */
@@ -351,36 +363,39 @@
     /* отдельное свойство: сдвиг не должен умножаться на масштаб окна */
     cards.forEach((c) => { if (c.v) c.scene.el.style.translate = `0 ${(-c.v * y).toFixed(1)}px`; });
   };
-  if (!small) {
-    build();
-    arrange();
-    /* шрифты меняют высоту страницы и положение заголовка */
-    let size = `${innerWidth}x${innerHeight}`;
-    addEventListener('resize', () => {
-      /* раскрытие аватарки размеров окна не меняет, и окна остаются на местах */
-      const now = `${innerWidth}x${innerHeight}`;
-      if (now !== size) { size = now; arrange(); }
-    });
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(arrange);
-  }
+  let size = '';
+  const layout = () => {
+    if (small.matches) { size = ''; return; }
+    if (!cards.length) build();
+    /* Раскрытие аватарки не меняет размеры окна и не переставляет карточки. */
+    const now = `${innerWidth}x${innerHeight}`;
+    if (now !== size) { size = now; arrange(); }
+  };
+  addEventListener('resize', layout);
+  small.addEventListener('change', layout);
+  document.fonts?.ready.then(() => { if (!small.matches) arrange(); });
+  layout();
 
   /* под текстом лежит мягкая подложка: прозрачной становится только эта часть окна */
   const TEXT = '.hero h1 .ln, .hero .lead, .hero .eyebrow, .hero .actions .btn, .sec h2, .svc h3, .svc p, .price, .ask, .note, .note-top, .tabs button, .demo-text h3, .demo-text p, .flow-hint, .flow-tabs button, .chat, .flow-row .card, .flow-reset, .stage, .seg button, .steps h3, .steps p, .idx, .cta .lead, .cta .actions .btn, .foot-in > *';
   const BLOCK = '.chat, .card, .stage, button, .btn';
   const scrim = document.getElementById('scrim'), html = document.documentElement;
   const measure = () => {
+    if (small.matches) return;
     /* меряем без сдвига анимации появления */
     html.classList.add('measuring');
     const y = scrollY, range = document.createRange(), parts = document.createDocumentFragment();
+    const pageBottom = document.body.getBoundingClientRect().bottom + y;
     document.querySelectorAll(TEXT).forEach((n) => {
       range.selectNodeContents(n);
       const r = n.matches(BLOCK) ? n.getBoundingClientRect() : range.getBoundingClientRect();
       if (!r.width) return;
       /* длина заголовка меняется вместе со словом, поэтому запас шире */
-      const side = n.matches('.hero h1 .ln') ? 96 : 20;
+      const side = n.matches('.hero h1 .ln') ? 112 : 38;
       const part = document.createElement('i');
       const left = Math.max(0, r.left - side), right = Math.min(html.clientWidth, r.right + side);
-      part.style.cssText = `left:${left.toFixed(0)}px;top:${(r.top + y - 16).toFixed(0)}px;width:${(right - left).toFixed(0)}px;height:${(r.height + 32).toFixed(0)}px`;
+      const top = Math.max(0, r.top + y - 36), bottom = Math.min(pageBottom, r.bottom + y + 36);
+      part.style.cssText = `left:${left.toFixed(0)}px;top:${top.toFixed(0)}px;width:${(right - left).toFixed(0)}px;height:${(bottom - top).toFixed(0)}px`;
       parts.append(part);
     });
     html.classList.remove('measuring');
@@ -392,21 +407,20 @@
     measureQueued = true;
     requestAnimationFrame(() => { measureQueued = false; measure(); });
   };
-  if (!small) {
   addEventListener('resize', remeasure);
+  small.addEventListener('change', remeasure);
   addEventListener('load', remeasure);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
   /* высота блоков меняется, например при смене вкладки примеров */
   if ('ResizeObserver' in window) new ResizeObserver(remeasure).observe(document.querySelector('main'));
   measure();
-  }
 
   const layers = [...document.querySelectorAll('[data-speed]')];
   let queued = false;
   const paint = () => {
     const y = scrollY;
-    layers.forEach((l) => { l.style.transform = `translate3d(0, ${(-(+l.dataset.speed) * y).toFixed(1)}px, 0)`; });
-    moveCards();
+    layers.forEach((l) => { l.style.translate = `0 ${(-(+l.dataset.speed) * y).toFixed(1)}px`; });
+    if (!small.matches) moveCards();
     queued = false;
   };
   addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(paint); } }, { passive: true });
